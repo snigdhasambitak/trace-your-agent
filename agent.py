@@ -37,12 +37,15 @@ async def ask(question: str) -> str:
             attributes={"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "runbook-agent"},
         ) as span:
             print(f"trace id: {span.get_span_context().trace_id:032x}")
+            span.set_attribute("gen_ai.input.messages", json.dumps([{"role": "user", "parts": [{"type": "text", "content": question}]}]))
             messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
             for _ in range(6):
                 reply = (await llm.chat.completions.create(model=MODEL, messages=messages, tools=tools)).choices[0].message
                 messages.append(reply.model_dump(exclude_none=True))
                 if not reply.tool_calls:
-                    return reply.content or ""
+                    answer = reply.content or ""
+                    span.set_attribute("gen_ai.output.messages", json.dumps([{"role": "assistant", "parts": [{"type": "text", "content": answer}]}]))
+                    return answer
                 for call in reply.tool_calls:
                     with tracer.start_as_current_span(
                         f"execute_tool {call.function.name}",
