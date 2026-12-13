@@ -1,0 +1,15 @@
+[project]
+name = "trace-your-agent"
+version = "0.1.0"
+description = "Trace an agent and its MCP tools with OpenTelemetry, viewed in self-hosted Langfuse"
+requires-python = ">=3.13"
+dependencies = [
+    "mcp==2.3.0",
+    "openai==3.68.0",
+    "opentelemetry-sdk==1.46.1",
+    "opentelemetry-exporter-otlp-proto-http==1.46.1",
+    "opentelemetry-instrumentation-genai-openai==1.3b0",
+]
+
+[tool.uv]
+package = false

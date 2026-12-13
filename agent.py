@@ -1,0 +1,69 @@
+"""An on-call agent: a local model on Ollama that answers with the runbook MCP server, traced end to end."""
+import asyncio
+import json
+import os
+import sys
+
+from mcp import Client, StdioServerParameters
+from openai import AsyncOpenAI
+from opentelemetry import trace
+from opentelemetry.trace import StatusCode
+from opentelemetry.instrumentation.genai.openai import OpenAIInstrumentor
+
+from otel import setup
+
+MODEL = os.environ.get("MODEL", "qwen3:4b-instruct")
+SYSTEM = "You are an on-call assistant. Find the matching runbook with the tools, read it, and answer with its first step in one or two sentences."
+
+provider = setup("runbook-agent")
+OpenAIInstrumentor().instrument()
+tracer = trace.get_tracer("runbook-agent")
+llm = AsyncOpenAI(base_url="http://localhost:11434/v1/", api_key="ollama", timeout=120)
+server = StdioServerParameters(
+    command=sys.executable,
+    args=["server.py"],
+    env={k: v for k, v in os.environ.items() if k.startswith("OTEL_") or k == "SEARCH"},
+)
+
+
+async def ask(question: str) -> str:
+    async with Client(server) as mcp:
+        tools = [
+            {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}}
+            for t in (await mcp.list_tools()).tools
+        ]
+        with tracer.start_as_current_span(
+            "invoke_agent runbook-agent",
+            attributes={"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "runbook-agent"},
+        ) as span:
+            print(f"trace id: {span.get_span_context().trace_id:032x}")
+            messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
+            for _ in range(6):
+                reply = (await llm.chat.completions.create(model=MODEL, messages=messages, tools=tools)).choices[0].message
+                messages.append(reply.model_dump(exclude_none=True))
+                if not reply.tool_calls:
+                    return reply.content or ""
+                for call in reply.tool_calls:
+                    with tracer.start_as_current_span(
+                        f"execute_tool {call.function.name}",
+                        attributes={
+                            "gen_ai.operation.name": "execute_tool",
+                            "gen_ai.tool.name": call.function.name,
+                            "gen_ai.tool.call.id": call.id,
+                            "gen_ai.tool.call.arguments": call.function.arguments,
+                        },
+                    ) as tool_span:
+                        result = await mcp.call_tool(call.function.name, json.loads(call.function.arguments or "{}"))
+                        text = "\n".join(c.text for c in result.content if c.type == "text")
+                        tool_span.set_attribute("gen_ai.tool.call.result", json.dumps(result.structured_content) if result.structured_content else text)
+                        if result.is_error:
+                            tool_span.set_status(StatusCode.ERROR)
+                    print(f"tool: {call.function.name}({call.function.arguments}) -> {len(text)} chars")
+                    messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
+            return "Gave up after 6 model calls."
+
+
+if __name__ == "__main__":
+    question = " ".join(sys.argv[1:]) or "The disk-full alert is firing on db-1. What do I do first?"
+    print(asyncio.run(ask(question)))
+    provider.shutdown()
