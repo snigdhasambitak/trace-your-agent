@@ -40,7 +40,13 @@ Then open http://localhost:3000 and sign in with the demo user from `.env`.
 | `docker-compose.yml` | The official Langfuse v4.97.0 compose file, unchanged |
 | `.env` | Demo values for Langfuse headless setup. Local only |
 
-`SEARCH=all-words` turns on the strict search that makes the agent fail. Leave it out for the fixed search.
+## Switches
+
+| Variable | What it does |
+| --- | --- |
+| `SEARCH=all-words` | The strict search that makes the agent fail. Leave it out for the fixed search |
+| `EMPTY=message` | An empty search answers "No runbook found for this alert." instead of nothing |
+| `CHECK=1` | A run that answers without reading a runbook is marked as an error in the trace and exits with 1 |
 
 ## Clean up
 

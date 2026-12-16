@@ -13,6 +13,7 @@ from opentelemetry.instrumentation.genai.openai import OpenAIInstrumentor
 from otel import setup
 
 MODEL = os.environ.get("MODEL", "qwen3:4b-instruct")
+CHECK = os.environ.get("CHECK") == "1"
 SYSTEM = "You are an on-call assistant. Find the matching runbook with the tools, read it, and answer with its first step in one or two sentences."
 
 provider = setup("runbook-agent")
@@ -22,11 +23,13 @@ llm = AsyncOpenAI(base_url="http://localhost:11434/v1/", api_key="ollama", timeo
 server = StdioServerParameters(
     command=sys.executable,
     args=["server.py"],
-    env={k: v for k, v in os.environ.items() if k.startswith("OTEL_") or k == "SEARCH"},
+    env={k: v for k, v in os.environ.items() if k.startswith("OTEL_") or k in ("SEARCH", "EMPTY")},
 )
 
 
-async def ask(question: str) -> str:
+async def ask(question: str) -> tuple[str, bool]:
+    """The answer, and whether the agent opened a runbook before giving it."""
+    runbook_read = False
     async with Client(server) as mcp:
         tools = [
             {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}}
@@ -45,7 +48,9 @@ async def ask(question: str) -> str:
                 if not reply.tool_calls:
                     answer = reply.content or ""
                     span.set_attribute("gen_ai.output.messages", json.dumps([{"role": "assistant", "parts": [{"type": "text", "content": answer}]}]))
-                    return answer
+                    if CHECK and not runbook_read:
+                        span.set_status(StatusCode.ERROR, "answered without reading a runbook")
+                    return answer, runbook_read
                 for call in reply.tool_calls:
                     with tracer.start_as_current_span(
                         f"execute_tool {call.function.name}",
@@ -61,12 +66,19 @@ async def ask(question: str) -> str:
                         tool_span.set_attribute("gen_ai.tool.call.result", json.dumps(result.structured_content) if result.structured_content else text)
                         if result.is_error:
                             tool_span.set_status(StatusCode.ERROR)
+                        elif call.function.name == "read_runbook":
+                            runbook_read = True
                     print(f"tool: {call.function.name}({call.function.arguments}) -> {len(text)} chars")
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
-            return "Gave up after 6 model calls."
+            if CHECK:
+                span.set_status(StatusCode.ERROR, "gave up after 6 model calls")
+            return "Gave up after 6 model calls.", False
 
 
 if __name__ == "__main__":
     question = " ".join(sys.argv[1:]) or "The disk-full alert is firing on db-1. What do I do first?"
-    print(asyncio.run(ask(question)))
+    answer, runbook_read = asyncio.run(ask(question))
+    print(answer)
     provider.shutdown()
+    if CHECK and not runbook_read:
+        sys.exit("FAILED: the agent answered without reading a runbook")
