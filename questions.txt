@@ -1,0 +1,22 @@
+API latency p99 is above 800 ms. Where do I start?
+ApiLatencyP99High just fired. First action?
+Browsers will soon show a certificate warning on our site, what do I do?
+CertificateExpiresSoon is firing for the shop. First step?
+Checkout latency alert keeps firing, what is step one?
+Customers say the API is slow. What should I check first?
+Disk usage alert on the logging node, what is step one?
+How do I handle an expiring certificate on the checkout service?
+How do I renew the TLS certificate for payments before it expires?
+Logs are filling up the disk on worker-9, what now?
+Node worker-3 is at 94 percent disk. What now?
+NodeDiskUsageHigh on node-7, what do I do?
+Our API got really slow after lunch, where do I start?
+Our TLS certificate expires in 5 days, what is the first step?
+Requests take two seconds since the deploy, what should I check?
+Response times doubled this morning, first action?
+Server web-4 has no space left, first step?
+The certificate for api.example.com expires tomorrow, help
+The disk on db-2 is almost full, what do I do first?
+The disk-full alert is firing on db-1. What do I do first?
+The shop certificate runs out this week, what is step one?
+We got paged for storage on node-12, where do I begin?
