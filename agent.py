@@ -68,7 +68,7 @@ async def ask(question: str) -> tuple[str, bool]:
                             tool_span.set_status(StatusCode.ERROR)
                         elif call.function.name == "read_runbook":
                             runbook_read = True
-                    print(f"tool: {call.function.name}({call.function.arguments}) -> {len(text)} chars")
+                    print(f"tool: {call.function.name}({call.function.arguments}) -> {len(text)} chars{' (error)' if result.is_error else ''}")
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
             if CHECK:
                 span.set_status(StatusCode.ERROR, "gave up after 6 model calls")

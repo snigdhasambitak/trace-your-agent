@@ -28,6 +28,18 @@ uv run trace.py <trace id from the line above>
 
 Then open http://localhost:3000 and sign in with the demo user from `.env`.
 
+## Compare tracing tools
+
+The same 22 questions, sent to each tool in turn. Guide: [Which tracing tool catches an agent that answers from nothing?](https://snigdhasambit.com/blog/agent-tracing-compared/)
+
+```sh
+docker run -d --name phoenix-trace -p 127.0.0.1:6006:6006 -e PHOENIX_ENABLE_AUTH=false arizephoenix/phoenix:23.0.0
+cp braintrust.env.example braintrust.env   # then put your key in it
+for tool in langfuse phoenix braintrust; do
+  (set -a; source ./$tool.env; set +a; SEARCH=all-words uv run batch.py > $tool.tsv)
+done
+```
+
 ## Files
 
 | File | What it does |
@@ -36,8 +48,9 @@ Then open http://localhost:3000 and sign in with the demo user from `.env`.
 | `server.py` | The runbook MCP server. The MCP Python SDK traces each request itself |
 | `otel.py` | Sends spans to whatever the `OTEL_EXPORTER_OTLP_*` variables name |
 | `trace.py` | Prints one trace from Langfuse as a tree |
-| `langfuse.env`, `phoenix.env` | Where to send the traces |
-| `docker-compose.yml` | The official Langfuse v4.97.0 compose file, unchanged |
+| `batch.py`, `questions.txt` | Asks all 22 questions and prints one line per run: trace id, empty search, runbook read, answer |
+| `langfuse.env`, `phoenix.env`, `braintrust.env.example` | Where to send the traces. Copy the Braintrust one to `braintrust.env` and add your key |
+| `docker-compose.yml` | The official Langfuse v4.97.0 compose file, with every port bound to localhost |
 | `.env` | Demo values for Langfuse headless setup. Local only |
 
 ## Switches
