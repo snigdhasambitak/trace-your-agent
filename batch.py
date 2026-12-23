@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-QUESTIONS = Path(__file__).parent / "questions.txt"
+QUESTIONS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "questions.txt"
 
 
 def run(question: str) -> tuple[str, bool, bool, str]:

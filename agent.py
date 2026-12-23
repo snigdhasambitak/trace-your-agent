@@ -23,7 +23,7 @@ llm = AsyncOpenAI(base_url="http://localhost:11434/v1/", api_key="ollama", timeo
 server = StdioServerParameters(
     command=sys.executable,
     args=["server.py"],
-    env={k: v for k, v in os.environ.items() if k.startswith("OTEL_") or k in ("SEARCH", "EMPTY")},
+    env={k: v for k, v in os.environ.items() if k.startswith("OTEL_") or k in ("SEARCH", "EMPTY", "RUNBOOKS")},
 )
 
 
