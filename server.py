@@ -8,7 +8,7 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
 from otel import setup
 
-RUNBOOKS = Path(__file__).parent / "runbooks"
+RUNBOOKS = Path(__file__).parent / os.environ.get("RUNBOOKS", "runbooks")
 
 mcp = MCPServer("runbooks", version="0.1.0")
 

@@ -30,13 +30,13 @@ Then open http://localhost:3000 and sign in with the demo user from `.env`.
 
 ## Compare tracing tools
 
-The same 22 questions, sent to each tool in turn. Guide: [Which tracing tool catches an agent that answers from nothing?](https://snigdhasambit.com/blog/agent-tracing-compared/)
+24 real kube-prometheus alerts, sent to each tool in turn. 12 of them have a page in the public runbook set, 12 do not. Guide: [Your agent made up a runbook](https://snigdhasambit.com/blog/agent-tracing-compared/)
 
 ```sh
 docker run -d --name phoenix-trace -p 127.0.0.1:6006:6006 -e PHOENIX_ENABLE_AUTH=false arizephoenix/phoenix:23.0.0
 cp braintrust.env.example braintrust.env   # then put your key in it
 for tool in langfuse phoenix braintrust; do
-  (set -a; source ./$tool.env; set +a; SEARCH=all-words uv run batch.py > $tool.tsv)
+  (set -a; source ./$tool.env; set +a; RUNBOOKS=kube-runbooks uv run batch.py alerts.txt > $tool.tsv)
 done
 ```
 
@@ -48,7 +48,9 @@ done
 | `server.py` | The runbook MCP server. The MCP Python SDK traces each request itself |
 | `otel.py` | Sends spans to whatever the `OTEL_EXPORTER_OTLP_*` variables name |
 | `trace.py` | Prints one trace from Langfuse as a tree |
-| `batch.py`, `questions.txt` | Asks all 22 questions and prints one line per run: trace id, empty search, runbook read, answer |
+| `batch.py` | Asks every line of a file (`questions.txt` by default) and prints one line per run: trace id, empty search, runbook read, answer |
+| `alerts.txt` | 24 firing alerts, worded as in the kube-prometheus alert rules, with invented labels |
+| `kube-runbooks/` | The 101 runbooks of [prometheus-operator/runbooks](https://github.com/prometheus-operator/runbooks/tree/a685d14cf5128bb30e2bf935c3983decd772d885), Apache-2.0, see its `LICENSE` |
 | `langfuse.env`, `phoenix.env`, `braintrust.env.example` | Where to send the traces. Copy the Braintrust one to `braintrust.env` and add your key |
 | `docker-compose.yml` | The official Langfuse v4.97.0 compose file, with every port bound to localhost |
 | `.env` | Demo values for Langfuse headless setup. Local only |
@@ -58,6 +60,7 @@ done
 | Variable | What it does |
 | --- | --- |
 | `SEARCH=all-words` | The strict search that makes the agent fail. Leave it out for the fixed search |
+| `RUNBOOKS=kube-runbooks` | Search the public kube-prometheus runbooks instead of the three in `runbooks/` |
 | `EMPTY=message` | An empty search answers "No runbook found for this alert." instead of nothing |
 | `CHECK=1` | A run that answers without reading a runbook is marked as an error in the trace and exits with 1 |
 
